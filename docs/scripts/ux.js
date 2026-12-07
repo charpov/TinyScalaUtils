@@ -177,7 +177,12 @@ function attachAllListeners() {
       }
       e.preventDefault();
       e.stopPropagation();
-      $.get(href, function (data) {
+      fetch(href)
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}: ${href}`);
+          return response.text();
+        })
+        .then(function (data) {
         const oldLoc = getRawLoc();
         if (window.history.state === null) {
           window.history.replaceState(savePageState(document), "");
@@ -196,7 +201,8 @@ function attachAllListeners() {
         document
           .querySelector("#main")
           .scrollTo({ top: 0, left: 0, behavior: "instant" });
-      });
+        })
+        .catch(() => window.location.assign(href));
     });
   });
 

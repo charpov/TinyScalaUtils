@@ -6,6 +6,7 @@ cd ~/GIT/TinyScalaUtils
 ./mill S.scalaDocGenerated
 rm -rf docs
 cp -r out/S/scalaDocGenerated.dest/javadoc ./docs
+python3 scripts/fix-scaladoc.py docs
 git restore docs/maven/
 
 MILL_SONATYPE_PASSWORD=$(security find-generic-password -a $USER -s SONATYPE_TOKEN -w)
