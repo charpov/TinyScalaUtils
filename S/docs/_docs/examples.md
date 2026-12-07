@@ -44,19 +44,19 @@ import tinyscalautils.control.times
    println("Beetlejuice!")
 ```
 
-### `limitedStack` / `StackOverflowException`
+### `noStackOverflow` / `StackOverflowException`
 
 `StackOverflowException` can replace `StackOverflowError` where the latter would not adequately be caught:
 
 ```scala
 import tinyscalautils.lang.StackOverflowException
-import tinyscalautils.control.limitedStack
+import tinyscalautils.control.noStackOverflow
 
 def f(x: Int): Int = 1 + f(x + 1)
 
 val t = Try(f(0)) // dies with StackOverflowError, no usable t value
 
-val t = Try(limitedStack(f(0)))
+val t = Try(noStackOverflow(f(0)))
 t.isFailure // true
 t.failed.get.isInstanceOf[StackOverflowException] // true
 ```
@@ -72,9 +72,9 @@ while true do interruptibly:
    x += 1
 ```
 
-The infinite loops terminates with `InterruptedException` if the thread is interrupted.
+The infinite loop terminates with `InterruptedException` if the thread is interrupted.
 
-Functions or arity 1 and 2 can also be made interruptible via extensions.
+Functions of arity 1 and 2 can also be made interruptible via extensions.
 A similar loop can be written as:
 
 ```scala
@@ -160,7 +160,7 @@ i.take(10).toList // the list 1,2,3,1,2,3,1,2,3,1
 
 ### `shuffle`
 
-A convenient way yo invoke `Random.shuffle` in a pipeline:
+A convenient way to invoke `Random.shuffle` in a pipeline:
 
 ```scala
 import tinyscalautils.collection.shuffle
@@ -332,7 +332,7 @@ require(cond, "bad argument because %s", someMethod())
 ```
 In either case, `someMethod()` is only evaluated if the condition is false.
 
-When a requirement fails, `require` throws `IllegalArgumentException`, `requireState` throws `IllegalStateException`, and `requireElement` throws `NoSuchElementException`. 
+When a requirement fails, `require` throws `IllegalArgumentException`, `requireState` throws `IllegalStateException`, and `requireElement` throws `java.util.NoSuchElementException`.
 
 ### `checkNonNull`
 
@@ -368,7 +368,7 @@ The evaluation is short-circuited: RHS is evaluated only if LHS is true.
 All cap letters as strings or characters:
 
 ```scala
-import StringLetters.*
+import tinyscalautils.text.StringLetters.*
 
 val list = List(A, B, C)
 assert(list.tail.head == B)
@@ -431,6 +431,8 @@ which is simpler for most usages (i.e., when not using mode arguments explicitly
 Captures the output of print statements into a string:
 
 ```scala
+import tinyscalautils.text.printout
+
 // the string "hello"
 val str = printout:
    Console.out.print("hello")
@@ -454,6 +456,20 @@ val str = printout(includeSystem = true):
 
 Note that `System.out` and `System.err` are global variables, shared among threads, while `Console.out` can be different for different threads.
 To capture the output of newly created threads, these threads should be created within the `printout` function.
+
+### `dot/star`
+
+An identity function that prints a single dot (or star):
+
+```scala
+import tinyscalautils.text.{ dot, star }
+
+val x = dot(y)  // x eq y and a dot was printed
+val x = star(y) // x eq y and a star was printed
+```
+
+Importing `tinyscalautils.text.silentMode` stops the dot/star from being printed.
+Printing modes other than `silent` and `standard` cannot be used.
 
 ### `plural`
 
@@ -563,7 +579,7 @@ val future = timer.schedule(1.5):
 or implicitly:
 
 ```scala
-import tinyscalautils.threads.{ DelayedFuture, Executors, RunAfter }
+import tinyscalautils.threads.{ DelayedFuture, Executors, RunAfter, Timer }
 
 given Timer = Executors.newTimer(2)
 
@@ -588,7 +604,7 @@ val future: Future[String] = ...
 val f: Future[(String, Double)] = future.zipWithDuration
 ```
 
-The second half of the pair is the duration (in seconds) between the invocation of `zipWithFuture` and the completion of `future`.
+The second half of the pair is the duration (in seconds) between the invocation of `zipWithDuration` and the completion of `future`.
 
 ### `slow`
 
@@ -630,7 +646,7 @@ def step(st: T): Option[T] = ...
 // runs step until None, at most 1 minute; returns true if no timeout
 runFor(60.0)(start)(step) 
 
-// same but also returns a Seq[T] of step results
+// returns a pair: Seq[T] of step results and a Boolean indicating no timeout
 callFor(60.0)(start)(step) 
 ```
 
@@ -646,14 +662,14 @@ and richer forms that separate state from produced values:
 val start: T = ...
 def step(st: T): Option[(A, T)] = ...
 
-runFor(60.0)(start)(step) // a Boolean and a Seq[A]
+callFor(60.0)(start)(step) // (Seq[A], Boolean)
 ```
 
 ```scala
 val start: T = ...
 def step(st: T): (A, Option[T]) = ...
 
-runFor(60.0)(start)(step) // a Boolean and a Seq[A]
+callFor(60.0)(start)(step) // (Seq[A], Boolean)
 ```
 
 This last variant produces a last value when it terminates (i.e., `(last, None)`).
@@ -701,7 +717,7 @@ val exec = Executors.withRejectionPolicy(rejectionPolicy).newThreadPool(4)
 // sets a "discard" rejection policy
 val exec = Executors.silent.newThreadPool(4)
 
-// sets a thread facyory
+// sets a thread factory
 val exec = Executors.withFactory(threadFactory).newThreadPool(2)
 
 // sets a rejection policy and a thread factory
@@ -739,7 +755,7 @@ val f = Future { ... } // runs on global thread pool
 
 ### `run` / `Run/RunAfter`
 
-Runss code on an executor:
+Runs code on an executor:
 
 ```scala
 import tinyscalautils.threads.{ run, Run, RunAfter }
@@ -766,7 +782,7 @@ A thread factory that keeps a reference on all the threads it creates:
 import tinyscalautils.threads.{ KeepThreadsFactory, Executors }
 
 val tf = KeepThreadsFactory()
-val exec = Executors.withFactory(threadFactory).newUnlimitedThreadPool()
+val exec = Executors.withFactory(tf).newUnlimitedThreadPool()
 
 // use the exec pool...
 
@@ -776,15 +792,15 @@ val threads = tf.allThreads // all created threads so far, in order of creation
 The collection returned by `allThreads` is live: threads newly created by the factory will be added to it.
 The factory can be reset: threads created before the reset are discarded.
 
-### `MarkedThreadsFactory`
+### `MarkedThreadFactory`
 
 A cheaper alternative to `KeepThreadsFactory`: All the threads produced by the factory are distinguished by having type `MarkedThread`:
 
 ```scala
-import tinyscalautils.threads.{ MarkedThreadsFactory, Executors }
+import tinyscalautils.threads.{ MarkedThread, MarkedThreadFactory, Executors }
 
 given exec: ExecutionContextExecutorService =
-   Executors.withFactory(MarkedThreadsFactory).newThreadPool(4)
+   Executors.withFactory(MarkedThreadFactory).newThreadPool(4)
 
 val future = Future(Thread.currentThread())
 val runner = Await.result(future, Duration.Inf)
@@ -999,32 +1015,45 @@ If a list type is not suitable, use `readPaths` instead:
 import tinyscalautils.io.readPaths
 
 val paths: Set[Path] = readPaths(Set)(dir)
+val paths: Array[Path] = readPaths(Array)(dir)
 ```
 
 *DO NOT* use a stream for the collection.
 Since the directory is closed before this function finishes, lazily evaluated collections won't work.
 
-### `read/readAll`
+### `read` / `readAll` / `readAllInto`
 
 The contents of a UTF8 text file, as a collection of line elements:
 
 ```scala
-import tinyscalautils.io.{ readAll, FileIsInput }
+import tinyscalautils.io.{ readAll, readAllInto, noParsing, FileIsInput }
 
 def parse(line: String): Option[Int] = ...
 
-readAll(IndexedSeq)(file, parse)     // an IndexedSeq[Int]
-readAll(IndexedSeq)(file)            // all non-blank lines
-readAll(IndexedSeq)(file, noParsing) // all lines
+readAllInto(IndexedSeq)(file, parse)     // an IndexedSeq[Int]
+readAllInto(IndexedSeq)(file)            // all non-blank lines
+readAllInto(IndexedSeq)(file, noParsing) // all lines
+readAllInto(Set)(file, parse)            // a Set[Int]
 ```
 
-If no factory is specified, it defaults to `List`, e.g.:
+For arrays, give the factory an explicit element type so Scala can infer the result:
 
 ```scala
-readAll(file, parse)     // a List[Int]
-readAll(file)            // a List[String]
-readAll(file, noParsing) // a List[String]
+import scala.collection.Factory
+
+val ints: Factory[Int, Array[Int]] = Array
+readAllInto(ints)(file, parse) // an Array[Int]
 ```
+
+If no factory is specified, use `readAll`, which returns `Seq`:
+
+```scala
+readAll(file, parse)     // a Seq[Int]
+readAll(file)            // a Seq[String], ignoring blank lines
+readAll(file, noParsing) // a Seq[String], including blank lines
+```
+
+Both `readAll` and `readAllInto` accept `silent = true` to return an empty collection on errors.
 
 `read` does no parsing and returns the entire file contents as a single string.
 
@@ -1097,7 +1126,7 @@ Individual instances are not thread-safe, but the singleton `FastRandom` can be 
 
 ```scala
 import tinyscalautils.util.FastRandom
-impot scala.util.Random
+import scala.util.Random
 
 val rand: Random = FastRandom(42L) // fast, but not thread-safe
 
@@ -1112,7 +1141,7 @@ A Kotlin-inspired alternative to `pickOne` to select random numbers from a range
 
 ```scala
 import tinyscalautils.util.nextInt
-impot scala.util.Random
+import scala.util.Random
 
 val rand: Random = ...
 
@@ -1120,7 +1149,7 @@ rand.nextInt(1 to 10)
 rand.nextInt(0 until 100)
 ```
 
-This looks nicer than `(1 to 10).pickone(using rand)` and `(0 until 100).pickone(using rand)`. 
+This looks nicer than `(1 to 10).pickOne(using rand)` and `(0 until 100).pickOne(using rand)`.
 
 ### `interruptible`
 
@@ -1159,6 +1188,8 @@ import tinyscalautils.util.isPowerOf2
 Calculates an average by ignoring a fixed number of low/high values:
 
 ```scala
+import tinyscalautils.util.average
+
 val nums: Seq[BigDecimal] = Seq(12, 1, 7, 11, 14, 9)
 
 average(nums)    // (1 + 7 + 9 + 11 + 12 + 14) / 6
@@ -1168,20 +1199,6 @@ average(nums, 3) // 0
 ```
 
 The function works on any `Fractional` type, including `Double`.
-
-### `dot/star`
-
-An identity function that prints a single dot (or star):
-
-```scala
-import tinyscalautils.util.dot
-
-val x = dot(y)  // x eq y and a dot was printed
-val x = star(y) // x eq y and a star was printed
-```
-
-Importing `tinyscalautils.text.silentMode` stops the dot/star from being printed.
-Printing modes other than `silent` and `standard` cannot be used.
 
 ### `isZero`
 
@@ -1218,6 +1235,8 @@ This is implemented for both `Int` and `Long`.
 Integer power of a number:
 
 ```scala
+import tinyscalautils.util.pow
+
 val n: Int = ...
 val m: BigDecimal = ...
 val p: Double = ...
