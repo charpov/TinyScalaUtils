@@ -1,4 +1,4 @@
-import org.scalatest.funsuite.AnyFunSuite
+import munit.FunSuite
 import tinyscalautils.control.times
 import tinyscalautils.lang.unit
 import tinyscalautils.test.threads.withMarkedThreads
@@ -7,7 +7,7 @@ import tinyscalautils.threads.*
 import java.util.concurrent.{ CyclicBarrier, Semaphore }
 import scala.concurrent.Future
 
-class WithMarkedThreadsSuite extends AnyFunSuite:
+class WithMarkedThreadsSuite extends FunSuite:
    private def waitForInterrupt() =
       try Semaphore(0).acquire()
       catch case _: InterruptedException => ()

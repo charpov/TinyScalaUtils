@@ -1098,24 +1098,39 @@ Note that the simplified `writeAll` variant includes a final newline after the l
 The argument `file` must belong to the `Output` type class, which is predefined to contain `OutputStream`, `Path`, `File` and `String` (as a filename).
 
 
-### `findResource/findResourceAsStream`
+### `resource`
 
 ```scala
-import tinyscalautils.io.findResource
+import tinyscalautils.io.{ resource, read, readAllInto, write, writeAll }
+import java.nio.file.Path
 
-val url = this.findResource(name)
+val input = this.resource("/crosswords.txt")
+val remoteInput = this.resource(fallback)("/crosswords.txt")
+val text = read(input)
+val lines = readAllInto(Vector)(remoteInput)
+
+val file = resource(Path.of("crosswords.txt.gz"))
+write(file)(text)
+writeAll(file)(lines)
+val restored = read(file)
 ```
 
-This is equivalent to `getClass.getResource(name)`, except that it throws an exception for missing resources (instead of returning `null`).
-In particular, a leading slash in the resource name makes it an absolute path, instead of being associated with the package name by default.
+`Resource` describes a read-only classpath resource. A leading slash makes the name absolute;
+otherwise it is relative to the owner's package. Reading tries the named resource, then its `.gz`
+variant. If neither exists and a fallback URI is supplied, reading tries the compressed variant
+at the fallback location before the plain one. The fallback must be absolute, and leading slashes
+are removed when resolving names against it. Explicit `.gz` names never acquire another suffix.
+Gzip resources are decompressed automatically.
 
-```scala
-val url = this.findResource(fallback)(name)
-```
+`FileResource` describes an exact filesystem path. A `.gz` filename selects gzip decompression
+when reading and best-level compression when writing; other filenames use plain data. Existing
+files are replaced when writing, and parent directories must already exist. Ordinary `read` and
+`write` calls on paths or filenames retain their existing behavior.
 
-This variant uses a fallback URI instead of failing with `MissingResourceException`.
-
-The `findResourceAsStream` variants work in the same way but looks for a GZIP compressed variant of a resource before giving up. 
+Construction performs no IO. `Resource` has an `Input` instance; `FileResource` has both `Input`
+and `Output` instances, so the existing `read`, `readAllInto`, `readingAll`, `write`, and `writeAll`
+functions work directly with them. Each operation opens a fresh stream and closes it as usual
+(`readingAll` returns an iterator that the caller must close).
 
 ## Package `util`
 

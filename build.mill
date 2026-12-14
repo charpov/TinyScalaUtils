@@ -4,7 +4,7 @@ import mill.javalib.publish.*
 import mill.scalalib.*
 
 trait Tiny extends ScalaModule, PublishModule:
-   def publishVersion   = "1.10.0"
+   def publishVersion   = "2.0.0"
    def scalaVersion     = "3.9.0"
    def scalaTestVersion = "3.2.20"
    def jvmVersion       = "17"
@@ -58,11 +58,12 @@ object S extends Tiny:
 end S
 
 object T extends Tiny:
+   override def publishVersion = "2.0.0"
    def artifactName = "tiny-scala-utils-test"
-   def pomSettings  = pomSettings("ScalaTests extensions, mostly used for teaching.")
+   def pomSettings  = pomSettings("MUnit extensions and grading utilities, mostly used for teaching.")
 
    def moduleDeps = Seq(S)
-   def mvnDeps    = Seq(mvn"org.scalatest::scalatest-funsuite:$scalaTestVersion")
+   def mvnDeps    = Seq(mvn"org.scalameta::munit:1.3.6")
 
    def scalaDocOptions =
       Seq(
@@ -76,6 +77,6 @@ object T extends Tiny:
            ".*scalactic/.*::scaladoc2::https://www.scalactic.org/scaladoc/3.2.20/",
         "-source-links:github://charpov/TinyScalaUtils/main",
       )
-   object test extends Test:
-      def discoverTestsWithZinc = true // remove after bug fix: https://github.com/com-lihaoyi/mill/issues/7094
+   object test extends ScalaTests, TestModule:
+      def testFramework = "munit.Framework"
 end T

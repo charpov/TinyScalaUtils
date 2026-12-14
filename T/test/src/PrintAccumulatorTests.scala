@@ -1,11 +1,11 @@
-import org.scalatest.funsuite.AnyFunSuite
+import munit.FunSuite
 import tinyscalautils.test.text.PrintAccumulator
 import tinyscalautils.test.threads.syncForkJoin
 import tinyscalautils.text.{ print, printf, println, threadTimeDemoMode }
 import tinyscalautils.threads.Executors.global
 import tinyscalautils.threads.availableProcessors
 
-class PrintAccumulatorTests extends AnyFunSuite:
+class PrintAccumulatorTests extends FunSuite:
    test("single thread"):
       given lines: PrintAccumulator = PrintAccumulator()
       println("A")
