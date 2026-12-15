@@ -1086,8 +1086,8 @@ Write data to a UTF8 text file:
    
    val list = List(1, 2, 3)
 
-   write(file)(list)                                      // file contains "List(1, 2, 3)"
-   write(file, newline = true)(list)                      // file contains "List(1, 2, 3)\n"
+   write(file)(list.toString)                             // file contains "List(1, 2, 3)"
+   write(file, newline = true)(list.toString)             // file contains "List(1, 2, 3)\n"
    writeAll(file)(list)                                   // file contains "1\n2\n3\n"
    writeAll(sep = ",")(file)(list)                        // file contains "1,2,3"
    writeAll(pre = "[", sep = ",", post = "]")(file)(list) // file contains "[1,2,3]"
@@ -1097,25 +1097,44 @@ Note that the simplified `writeAll` variant includes a final newline after the l
 
 The argument `file` must belong to the `Output` type class, which is predefined to contain `OutputStream`, `Path`, `File` and `String` (as a filename).
 
-
-### `findResource/findResourceAsStream`
-
-```scala
-import tinyscalautils.io.findResource
-
-val url = this.findResource(name)
-```
-
-This is equivalent to `getClass.getResource(name)`, except that it throws an exception for missing resources (instead of returning `null`).
-In particular, a leading slash in the resource name makes it an absolute path, instead of being associated with the package name by default.
+### `resource`
 
 ```scala
-val url = this.findResource(fallback)(name)
+import tinyscalautils.io.{ resource, read, readAllInto, write, writeAll }
+import java.net.URI
+import java.nio.file.Path
+
+val fallback = URI.create("https://example.org/data/")
+val input = resource("crosswords.txt")
+val remoteInput = resource(fallback)("crosswords.txt")
+val text = read(input)
+val lines = readAllInto(Vector)(remoteInput)
+
+val file = resource(Path.of("crosswords.txt.gz"))
+write(file)(text)
+writeAll(file)(lines)
+val restored = read(file)
 ```
 
-This variant uses a fallback URI instead of failing with `MissingResourceException`.
+`Resource` describes a read-only classpath resource. Construction captures the current thread's
+context class loader; subsequent reads use that loader even on another thread. A null context
+class loader selects the system class loader. Names are relative to the classpath root, and a
+leading slash is rejected when constructing the resource. Reading tries the named resource, then
+its `.gz` variant. If neither exists and a fallback URI is supplied, reading tries the compressed
+variant at the fallback location before the plain one. The fallback must be absolute; use a
+trailing slash when it denotes a directory. Explicit `.gz` names never acquire another suffix.
+Gzip resources are decompressed automatically. If the classpath lookup fails and no fallback was
+specified, reading throws `MissingResourceException`.
 
-The `findResourceAsStream` variants work in the same way but looks for a GZIP compressed variant of a resource before giving up. 
+`FileResource` describes an exact filesystem path. A `.gz` filename selects gzip decompression
+when reading and best-level compression when writing; other filenames use plain data. Existing
+files are replaced when writing, and parent directories must already exist. Ordinary `read` and
+`write` calls on paths or filenames retain their existing behavior.
+
+All text is UTF-8. Construction performs no IO. `Resource` has an `Input` instance; `FileResource`
+has both `Input` and `Output` instances, so the existing `read`, `readAllInto`, `readingAll`, `write`,
+and `writeAll` functions work directly with them. Each operation opens a fresh stream and closes
+it as usual (`readingAll` returns an iterator that the caller must close).
 
 ## Package `util`
 

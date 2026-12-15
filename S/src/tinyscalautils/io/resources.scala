@@ -1,103 +1,105 @@
 package tinyscalautils.io
 
-import java.io.{ IOException, InputStream }
+import java.io.{ Closeable, IOException, InputStream }
 import java.net.{ URI, URL }
+import java.nio.file.{ Files, Path }
 import java.util.MissingResourceException
-import java.util.zip.GZIPInputStream
-import scala.collection.IterableFactory
-import scala.io.Source
-import scala.util.Using
+import java.util.zip.{ Deflater, GZIPInputStream, GZIPOutputStream }
+import scala.util.control.NonFatal
 
-extension (obj: AnyRef)
-   /** Finds the given resource as a URL. This is simply a call to `getClass.getResource` that
-     * throws `MissingResourceException` instead of returning `null`.
-     *
-     * Like `getResource`, paths that start with a slash are absolute, and relative paths are
-     * relative to the full package name.
-     *
-     * @see
-     *   [[java.lang.Class.getResource]]
-     *
-     * Throws [[java.util.MissingResourceException]] if the resource is not found.
-     *
-     * @since 1.0
-     */
-   def findResource(name: String): URL =
-      searchResource(obj, name, trygz = false).getOrElse:
-         throw MissingResourceException("resource not found", "file", name)
+/** A read-only classpath resource, optionally backed by a fallback URI. Constructing a resource
+  * captures the current thread's context class loader and performs no IO; each read opens it anew.
+  * Names are relative to the classpath root and must not start with a slash. A null context class
+  * loader selects the system class loader.
+  *
+  * @since 2.0
+  */
+final class Resource private[io] (name: String, fallback: Option[URI]):
+   require(!name.startsWith("/"), "resource names are global and must not start with a slash")
 
-   /** Finds the given resource as a URL. This is simply a call to `getClass.getResource` that falls
-     * back to a default location instead of returning `null`. Note that this `findResource` variant
-     * does _not_ throw `MissingResourceException`.
-     *
-     * Like `getResource`, paths that start with a slash are absolute, and relative paths are
-     * relative to the full package name. Paths are always treated as relative to the URI when the
-     * fallback is used.
-     *
-     * @see
-     *   [[java.lang.Class.getResource]]
-     *
-     * @param fallback
-     *   a fallback URI, which must be absolute.
-     *
-     * @since 1.3
-     */
-   def findResource(fallback: URI)(name: String): URL =
-      searchResource(obj, name, trygz = false).getOrElse(url(fallback, name))
+   private val loader =
+      Option(Thread.currentThread().getContextClassLoader)
+         .getOrElse(ClassLoader.getSystemClassLoader)
 
-   /** Finds the given resource as a stream. If the resource is not found, then `name.gz` is tried
-     * instead and, if found, opened as GZIP compressed data. (If `name` already ends with `.gz`, no
-     * attempt is made with a `.gz.gz` name.)
-     *
-     * Like `getResource`, paths that start with a slash are absolute, and relative paths are
-     * relative to the full package name.
-     *
-     * @see
-     *   [[java.lang.Class.getResource]]
-     *
-     * Throws [[java.util.MissingResourceException]] if the resource is not found.
-     * @since 1.3
-     */
-   def findResourceAsStream(name: String): InputStream =
-      openURL:
-         searchResource(obj, name, trygz = true).getOrElse:
-            throw MissingResourceException("resource not found", "file", name)
+   private def open(): InputStream =
+      searchResource()
+         .map(openResourceURL)
+         .orElse(fallback.map(openFallback))
+         .getOrElse(throw MissingResourceException("resource not found", "file", name))
 
-   /** Finds the given resource as a stream. If the resource is not found, then `name.gz` is tried
-     * instead. If neither is found locally, the fallback location is used to search for `name.gz`
-     * first and, if unsuccessful, for `name`. When a `.gz` file is found, either locally or
-     * remotely, it is opened as GZIP compressed data. If `name` already ends with `.gz`, no attempt
-     * is made with a `.gz.gz` name.
-     *
-     * Like `getClass.getResource`, paths that start with a slash are absolute, and relative paths
-     * are relative to the full package name.
-     *
-     * @see
-     *   [[java.lang.Class.getResource]]
-     * @since 1.3
-     */
-   def findResourceAsStream(fallback: URI)(name: String): InputStream =
-      searchResource(obj, name, trygz = true) match
-         case Some(url) => openURL(url)
-         case None =>
-            if name.endsWith(".gz") then openURL(url(fallback, name))
-            else
-               try openURL(url(fallback, name + ".gz"))
-               catch case _: IOException => openURL(url(fallback, name))
+   private def searchResource(): Option[URL] =
+      def find(n: String) = Option(loader.getResource(n))
+      if name.endsWith(".gz") then find(name)
+      else find(name).orElse(find(name + ".gz"))
 
-private def searchResource(obj: AnyRef, name: String, trygz: Boolean) =
-   Option(obj.getClass.getResource(name)) match
-      case None if trygz && !name.endsWith(".gz") => Option(obj.getClass.getResource(name + ".gz"))
-      case other                                  => other
+   private def openFallback(base: URI): InputStream =
+      def open(n: String) = openResourceURL(base.resolve(n).toURL)
+      if name.endsWith(".gz") then open(name)
+      else
+         try open(name + ".gz")
+         catch case _: IOException => open(name)
 
-private def url(uri: URI, name: String) = uri.resolve(name.dropWhile(_ == '/')).toURL
+object Resource:
+   /** Reads UTF-8 text, decompressing gzip resources automatically. */
+   given Input[Resource] = r => InputStreamIsInput.source(r.open())
 
-private def openURL(url: URL): InputStream =
-   if url.getPath.endsWith(".gz") then GZIPInputStream(url.openStream()) else url.openStream()
+/** A filesystem resource. Reads and writes use the exact path, decompressing or compressing data
+  * when its filename ends with `.gz`. Text is UTF-8. Constructing a resource performs no IO;
+  * existing files are replaced only when writing. Parent directories must already exist.
+  *
+  * @since 2.0
+  */
+final class FileResource private[io] (private val path: Path)
 
-@deprecated("use readAll instead", since = "1.3")
-def parseURL[A, C[_]](
-    url: URL,
-    parser: String => IterableOnce[A],
-    factory: IterableFactory[C] = List
-): C[A] = Using.resource(Source.fromURL(url))(_.getLines().flatMap(parser).to(factory))
+object FileResource:
+   given Input[FileResource] = r => InputStreamIsInput.source(openResourceURL(r.path.toUri.toURL))
+
+   given Output[FileResource] =
+      r =>
+         val stream = Files.newOutputStream(r.path)
+         if r.path.toString.endsWith(".gz") then
+            wrapResourceStream(stream): out =>
+               new GZIPOutputStream(out):
+                  `def`.setLevel(Deflater.BEST_COMPRESSION)
+         else stream
+
+/** Describes a classpath resource, capturing the current thread's context class loader. The name is
+  * relative to the classpath root and must not start with a slash. Reading tries `name` followed by
+  * `name.gz`, unless the name already ends in `.gz`, and decompresses gzip data. Missing resources
+  * fail when read.
+  *
+  * @since 2.0
+  */
+def resource(name: String): Resource = new Resource(name, None)
+
+/** Describes a classpath resource with an absolute fallback URI, capturing the current thread's
+  * context class loader. The name is relative to the classpath root and must not start with a
+  * slash. Reading first searches the classpath as above. If absent, the fallback is searched for
+  * `name.gz` and then `name`. Explicit `.gz` names are tried only once. Gzip data is decompressed
+  * automatically.
+  *
+  * @since 2.0
+  */
+def resource(fallback: URI)(name: String): Resource =
+   require(fallback.isAbsolute, "fallback URI must be absolute")
+   new Resource(name, Some(fallback))
+
+/** Describes a filesystem resource for reading or writing. The `.gz` suffix selects gzip
+  * decompression or best-level compression; other paths use plain data.
+  *
+  * @since 2.0
+  */
+def resource(path: Path): FileResource = new FileResource(path)
+
+private def openResourceURL(url: URL): InputStream =
+   val stream = url.openStream()
+   if url.getPath.endsWith(".gz") then wrapResourceStream(stream)(GZIPInputStream(_)) else stream
+
+// A gzip constructor can fail after the underlying file or URL stream has already been opened.
+private def wrapResourceStream[A <: Closeable, B](stream: A)(wrap: A => B): B =
+   try wrap(stream)
+   catch
+      case NonFatal(error) =>
+         try stream.close()
+         catch case NonFatal(closingError) => error.addSuppressed(closingError)
+         throw error
