@@ -3,24 +3,21 @@ package tinyscalautils.test.tagobjects
 import org.scalatest.Tag
 import tinyscalautils.assertions.require
 
-import scala.util.matching.Regex
-
-/** Timeout tags. These tags can be used within `DualTimeLimits` when `Fast` and `Slow` are not
-  * enough.
+/** A per-test timeout in seconds, interpreted by `TestTimeouts` and grading suites. Suites can
+  * define any number of locally named tags, for example `def slow: Tag = Timeout(3.0)`.
   *
   * @param seconds
-  *   the desired timeout, in seconds (must be positive)
+  *   the desired timeout, in seconds (must be positive and finite)
   *
   * @see
-  *   [[tinyscalautils.test.mixins.DualTimeLimits]]
+  *   [[tinyscalautils.test.mixins.TestTimeouts]]
   *
   * @since 1.1
   */
 final class Timeout(seconds: Double) extends Tag(s"${Timeout.name}($seconds)"):
-   require(seconds > 0.0, "timeout must be positive")
+   require(seconds > 0.0 && seconds.isFinite, s"timeout must be positive and finite, not $seconds")
 
 /** Companion object. */
 object Timeout:
    /** Common prefix to all `Timeout` tags: `"tinyscalautils.test.tags.Timeout"`. */
-   val name: String               = "tinyscalautils.test.tags.Timeout"
-   private[test] val regex: Regex = raw"$name\((.*)\)".r
+   val name: String = "tinyscalautils.test.tags.Timeout"

@@ -3,6 +3,7 @@ package tinyscalautils.threads
 import tinyscalautils.assertions.require
 import tinyscalautils.lang.unit
 import tinyscalautils.timing.toNanos
+import tinyscalautils.util.warn
 
 import java.util
 import java.util.concurrent.*
@@ -152,6 +153,8 @@ end Executors
   * @since 1.0
   */
 object Executors extends Executors(None, None):
+   private given Logger = Logger.getLogger("tinyscalautils")
+
    /** Implicit thread pool.
      *
      * It is an unlimited thread pool with the default rejected execution handler, thread factory
@@ -179,12 +182,11 @@ object Executors extends Executors(None, None):
          ):
             override def shutdown(): Unit =
                try super.shutdown()
-               finally Logger.getLogger("tinyscalautils").warning("global thread pool shut down")
+               finally warn("global thread pool shut down")
 
             override def shutdownNow(): util.List[Runnable] =
                try super.shutdownNow()
-               finally
-                  Logger.getLogger("tinyscalautils").warning("global thread pool shut down (now)")
+               finally warn("global thread pool shut down (now)")
 end Executors
 
 extension (exec: Executor | ExecutionContext)

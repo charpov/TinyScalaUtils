@@ -2,20 +2,17 @@ package tinyscalautils.test.grading
 
 import org.scalactic.source.Position
 import org.scalatest.*
-import org.scalatest.concurrent.{ Signaler, ThreadSignaler }
-import org.scalatest.time.Span
-import org.scalatest.time.SpanSugar.convertIntToGrainOfTime
-import tinyscalautils.test.mixins.{ DualTimeLimits, NoStackOverflowError, Reporting }
-import tinyscalautils.test.tagobjects.{ Async, Fail }
+import tinyscalautils.test.mixins.{ NoStackOverflowError, Reporting, TestTimeouts }
+import tinyscalautils.test.tagobjects.{ Async, Fail, Points }
 import tinyscalautils.threads.Executors.global
 import tinyscalautils.threads.runAsync
 
 /** Setup for a grading run.
   *
-  * This trait sets default time limits for fast and slow tests (1 second and 1 minute, to be
-  * overridden for customization), catches `StackOverflowError`, detects a `Fail` tag to fail a test
-  * manually, fails all tests in the `failed` set from the config map, and relies on `Async` tags to
-  * run tests in separate (interruptible) threads.
+  * This trait sets a default test timeout of 1 second (override `defaultTimeout` to customize it),
+  * interprets `Timeout` and `NoTimeout` tags, catches `StackOverflowError`, detects a `Fail` tag to
+  * fail a test manually, fails all tests in the `failed` set from the config map, and relies on
+  * `Async` tags to run tests in separate (interruptible) threads.
   *
   * The trait also counts passing and failing tests into a grade. Ignored tests are ignored (i.e.,
   * not passed or failed and do not affect the grade).
@@ -51,12 +48,14 @@ import tinyscalautils.threads.runAsync
   *
   * or ...
   *
-  * When not specified, the default weight is 1.
+  * When not specified, a test's weight is 1. The suite's weight defaults to the sum of its tests'
+  * weights; an explicit suite weight, such as `Grading(20.points)`, rescales the suite in its
+  * parent group. Zero weights are allowed and do not prevent tests from running.
   *
   * @see
   *   [[tinyscalautils.lang.StackOverflowException]]
   * @see
-  *   [[tinyscalautils.test.mixins.DualTimeLimits]]
+  *   [[tinyscalautils.test.mixins.TestTimeouts]]
   * @see
   *   [[tinyscalautils.test.tagobjects.Timeout]]
   * @see
@@ -66,24 +65,17 @@ import tinyscalautils.threads.runAsync
   *
   * @since 1.0
   */
-trait Grading(weight: Int = 0)
+trait Grading(weight: Points = null)
     extends GradingSuite,
       Reporting,
       BeforeAndAfterAll,
-      DualTimeLimits,
+      TestTimeouts,
       NoStackOverflowError:
    self: TestSuite =>
 
-   protected val reporter: Grader & Reporter = WeightedGrader(weight.toDouble)
+   protected val reporter: Grader & Reporter = WeightedGrader(Option(weight).map(_.value), self)
 
    def grader: Grader = reporter
-
-   override def beforeAll(): Unit = grader.asInstanceOf[WeightedGrader].setTags(tags)
-
-   override val defaultTestSignaler: Signaler = ThreadSignaler
-
-   val shortTimeLimit: Span = 1.second
-   val longTimeLimit: Span  = 1.minute
 
    private def shouldFail(testName: String, failed: Set[String]): Boolean =
       failed.exists:

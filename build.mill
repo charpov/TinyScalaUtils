@@ -69,6 +69,7 @@ object T extends Tiny:
         "-project:TinyScalaUtilsTest",
         s"-project-version:${publishVersion()}",
         "-project-footer:Copyright Michel Charpentier, 2026",
+        "-nowarn", // Silence warnings from inherited ScalaTest documentation
         "-groups",
         "-external-mappings:.*scala/.*::scaladoc3::https://scala-lang.org/api/3.x/," +
            ".*java/.*::javadoc::https://docs.oracle.com/en/java/javase/17/docs/api/java.base/," +

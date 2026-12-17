@@ -1,8 +1,9 @@
 import org.scalatest.funsuite.AnyFunSuite
 import tinyscalautils.lang.unit
 import tinyscalautils.test.grading.{ GraderApp, Grading, GradingSuites }
+import tinyscalautils.test.tagobjects.Points.points
 
-private class Tests1 extends AnyFunSuite with Grading(20):
+private class Tests1 extends AnyFunSuite with Grading(20.points):
    override def suiteName = "Tests1"
    test("pass 1 [2pts]")(unit)
    test("fail")(unit)
@@ -14,7 +15,7 @@ private class Tests2 extends AnyFunSuite with Grading:
    test("pass [5pts]")(unit)
    test("fail 2")(unit)
 
-private class Combined extends GradingSuites(10)(Tests1(), Tests2()):
+private class Combined extends GradingSuites(10.points)(Tests1(), Tests2()):
    override def suiteName = "Combined"
 
 private class AllTests extends GradingSuites(Tests1(), Tests2(), Combined())

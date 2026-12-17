@@ -7,13 +7,13 @@ import scala.compiletime.error
 
 /** Points tags. These tags are an alternative to using `[...]` strings inside test names.
   *
-  * @param points
+  * @param value
   *   the desired point value (must be non-negative)
   *
   * @since 1.9
   */
-final class Points(points: Double) extends Tag(s"${Points.name}($points)"):
-   require(points >= 0.0, s"points must be non-negative, not $points")
+final class Points(val value: Int) extends Tag(s"${Points.name}($value)"):
+   require(value >= 0, s"points must be non-negative, not $value")
 
 /** Companion object. */
 object Points:

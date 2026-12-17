@@ -22,7 +22,7 @@ inline def checkNonNull(obj: AnyRef): obj.type =
   *
   * Messages are created lazily, either as:
   *
-  * {{{require(cond, s"$variable should be $value")}}}
+  * {{{require(cond, s"\$variable should be \$value")}}}
   *
   * or:
   *
@@ -47,6 +47,58 @@ inline def require(condition: Boolean, inline message: String, inline args: Any*
 inline def require(condition: Boolean): Unit =
    if !condition then throw IllegalArgumentException()
 
+extension [A](value: A)
+   /** Checks a condition and returns the original value.
+     *
+     * @throws IllegalArgumentException
+     *   if the condition is false. The exception message is `null`.
+     *
+     * @since 2.0
+     */
+   inline def requiring(condition: Boolean): value.type =
+      require(condition)
+      value
+
+   /** Checks a condition and returns the original value. The message and its formatting arguments
+     * are evaluated only on failure, as with [[require]].
+     *
+     * @throws IllegalArgumentException
+     *   if the condition is false.
+     *
+     * @since 2.0
+     */
+   inline def requiring(condition: Boolean, inline message: String, inline args: Any*): value.type =
+      require(condition, message, args*)
+      value
+
+   /** Checks a predicate on the value and returns the original value. The receiver is evaluated
+     * once, and the predicate is called once.
+     *
+     * @throws IllegalArgumentException
+     *   if the predicate returns false. The exception message is `null`.
+     *
+     * @since 2.0
+     */
+   inline def requiring(inline predicate: A => Boolean): value.type =
+      require(predicate(value))
+      value
+
+   /** Checks a predicate on the value and returns the original value. The message and its
+     * formatting arguments are evaluated only on failure, as with [[require]].
+     *
+     * @throws IllegalArgumentException
+     *   if the predicate returns false.
+     *
+     * @since 2.0
+     */
+   inline def requiring(
+       inline predicate: A => Boolean,
+       inline message: String,
+       inline args: Any*
+   ): value.type =
+      require(predicate(value), message, args*)
+      value
+
 /** Simple state assertion, with message.
   *
   * @throws java.lang.IllegalStateException
@@ -54,7 +106,7 @@ inline def require(condition: Boolean): Unit =
   *
   * Messages are created lazily, either as:
   *
-  * {{{require(cond, s"$variable should be $value")}}}
+  * {{{require(cond, s"\$variable should be \$value")}}}
   *
   * or:
   *
@@ -86,7 +138,7 @@ inline def requireState(condition: Boolean): Unit =
   *
   * Messages are created lazily, either as:
   *
-  * {{{requireElement(cond, s"$variable should be $value")}}}
+  * {{{requireElement(cond, s"\$variable should be \$value")}}}
   *
   * or:
   *

@@ -7,7 +7,7 @@ import java.lang.annotation.*;
 /**
  * {@code Points} annotation.
  *
- * @see tinyscalautils.test.tagobjects.Fail
+ * @see tinyscalautils.test.tagobjects.Points
  */
 @TagAnnotation
 @Retention(RetentionPolicy.RUNTIME)

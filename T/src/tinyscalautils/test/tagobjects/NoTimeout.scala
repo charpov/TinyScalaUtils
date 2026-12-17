@@ -2,12 +2,11 @@ package tinyscalautils.test.tagobjects
 
 import org.scalatest.Tag
 
-/** A "no timeout" tag. This tag can be used within `DualTimeLimits` to disable the timeout for a
-  * single test. This overrides any other timeout tag, if present. Internally, `NoTimeout` uses a
-  * `Span.Max` timeout.
+/** An infinite timeout, interpreted by `TestTimeouts` and grading suites. Combining this with
+  * another timeout tag is a configuration error. Internally, it uses `Span.Max`.
   *
   * @see
-  *   [[tinyscalautils.test.mixins.DualTimeLimits]]
+  *   [[tinyscalautils.test.mixins.TestTimeouts]]
   *
   * @see
   *   [[org.scalatest.time.Span]]

@@ -2,13 +2,11 @@ import org.scalactic.{ Prettifier, SizeLimit, Tolerance }
 import org.scalatest.events.{ TestCanceled, TestFailed }
 import org.scalatest.exceptions.TestFailedException
 import org.scalatest.funsuite.AnyFunSuite
-import org.scalatest.tagobjects.Slow
-import org.scalatest.time.SpanSugar.convertDoubleToGrainOfTime
 import org.scalatest.{ Args, ConfigMap }
 import tinyscalautils.lang.{ InterruptibleConstructor, InterruptibleEquality, unit }
 import tinyscalautils.test.grading.Grading
 import tinyscalautils.test.tagobjects.Points.{ points, pt }
-import tinyscalautils.test.tagobjects.{ Async, Fail, Points }
+import tinyscalautils.test.tagobjects.{ Async, Fail, Points, Timeout }
 import tinyscalautils.test.text.TruncatingPrettifier
 import tinyscalautils.threads.Executors.global
 import tinyscalautils.threads.runAsync
@@ -93,7 +91,7 @@ class GradingTests extends AnyFunSuite with Tolerance:
 
    test("runAsync"):
       class Tests extends AnyFunSuite with Grading:
-         override val shortTimeLimit = 0.5.seconds
+         override def defaultTimeout = 0.5
 
          test("test 1"):
             runAsync:
@@ -108,14 +106,14 @@ class GradingTests extends AnyFunSuite with Tolerance:
 
    test("Async object"):
       class Tests extends AnyFunSuite with Grading:
-         override val shortTimeLimit = 0.5.seconds
-         override val longTimeLimit  = 1.second
+         override def defaultTimeout = 0.5
+         def slow                    = Timeout(1.0)
 
          test("stuck", Async):
             val end = getTime() + 1E9 // 1 second
             while getTime() < end do Thread.onSpinWait()
 
-         test("stuck, slow", Async, Slow):
+         test("stuck, slow", Async, slow):
             val end = getTime() + 2E9 // 2 seconds
             while getTime() < end do Thread.onSpinWait()
       end Tests
@@ -128,14 +126,14 @@ class GradingTests extends AnyFunSuite with Tolerance:
    test("Async annotation"):
       @tinyscalautils.test.tags.Async
       class Tests extends AnyFunSuite with Grading:
-         override val shortTimeLimit = 0.5.seconds
-         override val longTimeLimit  = 1.second
+         override def defaultTimeout = 0.5
+         def slow                    = Timeout(1.0)
 
          test("stuck"):
             val end = getTime() + 1E9 // 1 second
             while getTime() < end do Thread.onSpinWait()
 
-         test("stuck, slow", Slow):
+         test("stuck, slow", slow):
             val end = getTime() + 2E9 // 2 seconds
             while getTime() < end do Thread.onSpinWait()
       end Tests

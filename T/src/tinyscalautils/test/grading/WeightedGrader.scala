@@ -3,45 +3,39 @@ package tinyscalautils.test.grading
 import org.scalatest.*
 import org.scalatest.events.*
 import tinyscalautils.test.grading.WeightedGrader.weightRegex
+import tinyscalautils.test.logger
 import tinyscalautils.test.tagobjects.Points
-
-import java.util.logging.Logger
+import tinyscalautils.util.warning
 
 /** A test reporter that counts passing and failing tests into a grade. */
-private class WeightedGrader(defaultTotalWeight: Double) extends Grader, Reporter:
-   private var sumWeight, sumPassed = 0.0
+private class WeightedGrader(explicitTotalWeight: Option[Int], suite: Suite)
+    extends Grader, Reporter:
+   private var sumWeight, sumPassed = 0
    private var tests                = 0
    private var failures             = 0
-   private var points               = Map.empty[String, Seq[Double]].withDefaultValue(Seq())
 
-   private def weightsOfName(name: String): Seq[Double] =
-      weightRegex.findAllMatchIn(name).flatMap(_.group(1).toDoubleOption.filter(_ >= 0.0)).toSeq
+   private def weightsOfName(name: String): Seq[Int] =
+      weightRegex.findAllMatchIn(name).flatMap(_.group(1).toIntOption).toSeq
 
-   private def weightOfTag(tag: String): Option[Double] =
-      tag match
-         case s"$name($w)" if name == Points.name => w.toDoubleOption.filter(_ >= 0.0)
-         case _                                   => None
-
-   def setTags(map: Map[String, Set[String]]): Unit =
-      points = Map
-         .from(map.map((name, tags) => name -> tags.toSeq.flatMap(weightOfTag)))
+   // Must be lazy to wait for test registration to complete before first use.
+   private lazy val points =
+      suite.tags
+         .map: (name, tags) =>
+            name -> tags.toSeq.collect:
+               case s"$tagName($w)" if tagName == Points.name => w.toInt
          .withDefaultValue(Seq())
 
-   private def weightOf(name: String): Double =
+   private def weightOf(name: String): Int =
       points(name) ++ weightsOfName(name) match
          case Seq(w) => w
-         case Seq()  => 1.0
-         case _      =>
-            Logger
-               .getLogger("tinyscalautils")
-               .warning(s"multiple point values set for test '$name'; all ignored")
-            1.0
+         case Seq()  => 1
+         case _      => 1.warning(s"multiple point values set for test '$name'; all ignored")
 
-   /** The grade.  This is the weighted ratio of tests passed over tests failed. */
-   def grade: Double = sumPassed / sumWeight
+   /** The weighted fraction of passing tests; empty or zero-weight runs have a grade of one. */
+   def grade: Double = if sumWeight == 0 then 1.0 else sumPassed.toDouble / sumWeight
 
    /** Total weight.  By default, this is the sum of the weights of all the tests. */
-   def totalWeight: Double = if defaultTotalWeight > 0.0 then defaultTotalWeight else sumWeight
+   def totalWeight: Int = explicitTotalWeight.getOrElse(sumWeight)
 
    def testCount: Int = tests
 
@@ -49,8 +43,8 @@ private class WeightedGrader(defaultTotalWeight: Double) extends Grader, Reporte
 
    /** Processes an event.
      *
-     * `TestStarting`, `TestSucceeded` and `TestFailed` are used to keep track of the grade. Other
-     * events are ignored.
+     * `TestSucceeded` and `TestFailed` are used to keep track of the grade. Other events are
+     * ignored.
      * @see
      *   [[org.scalatest.events.Event]]
      */
@@ -71,4 +65,4 @@ end WeightedGrader
 private object WeightedGrader:
    private val weightRegex =
       val pointNames = "pt|pts|point|points|Pt|Pts|Point|Points"
-      raw"""\[\s*(\d*\.?\d+)\s*($pointNames)\s*]""".r.unanchored
+      raw"""\[\s*(\d+)\s*($pointNames)\s*]""".r

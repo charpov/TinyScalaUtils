@@ -54,13 +54,13 @@ open class GraderApp(suites: GradingSuites):
                val weight = suite.grader.totalWeight
                val grade  = suite.grader.grade * weight
                val tests  = testsStr(suite.grader.testCount, suite.grader.failureCount)
-               f"$name: $grade%.1f / $weight%.1f ($tests, ${timeString(subTime)})"
+               f"$name: $grade%.1f / $weight%d ($tests, ${timeString(subTime)})"
       println(s"time: ${timeString(time)}")
       println:
          val weight = suites.grader.totalWeight
          val grade  = suites.grader.grade * weight
          val tests  = testsStr(suites.grader.testCount, suites.grader.failureCount)
-         f"grade: $grade%.0f / $weight%.0f ($tests)"
+         f"grade: $grade%.0f / $weight%d ($tests)"
       System.exit(0) // possible hanging threads; forcing termination
 end GraderApp
 

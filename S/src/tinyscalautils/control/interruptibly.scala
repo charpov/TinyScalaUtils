@@ -21,20 +21,27 @@ private inline def check[A](inline code: A): A =
 @throws[InterruptedException]
 inline def interruptibly[A](inline code: A): A = check(code)
 
+/** Function adapters that check for interrupts.
+  *
+  * @define text1
+  *   Makes a function responsive to interrupts: `f.interruptibly` has the same behavior as
+  *   `f` except that it checks for interrupts before each invocation. Additionally,
+  *   `f.interruptibly` checks for interrupts once, before the resulting function is used.
+  *
+  * @define text2
+  *   Makes the function argument of a higher-order function `h` responsive to interrupts:
+  *   `h.interruptibly(f)` is equivalent to `h(f.interruptibly)` but is more convenient when
+  *   `f` is defined as a lambda expression, e.g.: `list.forall.interruptibly(x => x > 0)`.
+  */
 given InterruptiblyExtensions: AnyRef:
    extension [I, O](f: I => O)
-      /** @define text1
-        *   Makes a function responsive to interrupts: `f.interruptibly` has the same behavior as
-        *   `f` except that it checks for interrupts before each invocation. Additionally,
-        *   `f.interruptibly` checks for interrupts once, before the resulting function is used.
+      /** $text1
         *
         * @note
         *   This is only implemented for functions of arity 1 and 2. For higher arities, one can use
         *   `untupled(f.tupled.interruptibly)`.
         *
         * @since 1.5
-        *
-        * $text1
         */
       @throws[InterruptedException]
       def interruptibly: I => O = check(x => check(f(x)))
@@ -45,10 +52,7 @@ given InterruptiblyExtensions: AnyRef:
       def interruptibly: (I1, I2) => O = check((x, y) => check(f(x, y)))
 
    extension [I, O1, O2](h: (I => O1) => O2)(using DummyImplicit)
-      /** @define text2
-        *   Makes the function argument of a higher-order function `h` responsive to interrupts:
-        *   `h.interruptiby(f)` is equivalent to `h(f.interruptibly)` but is more convenient when
-        *   `f` is defined as a lambda expression, e.g.: `list.forall.interruptibly(x => x > 0)`.
+      /** $text2
         *
         * @note
         *   This handling of higher-order functions only works with arguments `f` or arity 1 and
@@ -57,8 +61,6 @@ given InterruptiblyExtensions: AnyRef:
         *      `h(untupled(f.tupled.interruptibly))`.
         *
         * @since 1.5
-        *
-        * $text2
         */
       @throws[InterruptedException]
       def interruptibly: (I => O1) => O2 = f => h(f.interruptibly)

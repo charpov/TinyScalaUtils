@@ -3,7 +3,7 @@ package tinyscalautils.test.tagobjects
 import org.scalatest.Tag
 
 /** This tag indicates that a test should run in a separate (interruptible) thread, taken from
-  * `global`. It is used in conjunction with the `GradingRun` trait to allow the remaining tests to
+  * `global`. It is used in conjunction with the `Grading` trait to allow the remaining tests to
   * start running after a test times out but fails to terminate.
   *
   * @note
